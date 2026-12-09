@@ -128,6 +128,38 @@ export function registerKeyStoreBehaviors(createFixture: CreateFixture): void {
       }
     });
 
+  for (const failure of ["before-commit", "after-commit"] as const)
+    it(`K5: a host settles a decision it never finished from the store's own receipt (${failure})`, async () => {
+      const { store, epochEvents, failNext, close } = await create();
+      try {
+        const issued = await store.issue("owner-a", {
+          name: "settle from receipt",
+          grants: [readGrant],
+        });
+        if (issued.kind !== "ok") throw new Error("issue failed");
+        const start = (await epochEvents()).length;
+        await failNext(failure);
+        await store.updateGrants("owner-a", {
+          requestId: "settle-from-receipt",
+          keyId: issued.value.record.keyId,
+          expectedGrantVersion: 1,
+          grants: [readGrant],
+        });
+        const decisionId = (await epochEvents())
+          .slice(start)
+          .find((event) => event.kind === "begin")?.decisionId;
+        if (decisionId === undefined) throw new Error("no decision began");
+        // A receipt means the edit committed (finish it); none means it did not (abort it).
+        expect(await store.decisionCommitted(decisionId)).toBe(
+          failure === "after-commit",
+        );
+        expect(await store.decisionCommitted("other:grants:x")).toBe(false);
+        expect(await store.decisionCommitted("test:revoke:never")).toBe(false);
+      } finally {
+        await close();
+      }
+    });
+
   it("K4: a failed finish retains the external fence until committed replay finishes it", async () => {
     const { store, epochEvents, fences, failNext, close } = await create();
     try {

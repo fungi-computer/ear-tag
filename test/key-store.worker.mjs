@@ -93,6 +93,10 @@ export class KeyStoreDO extends DurableObject {
     return this.#store.ownerOf(keyId);
   }
 
+  decisionCommitted(decisionId) {
+    return this.#store.decisionCommitted(decisionId);
+  }
+
   list(actorId, owner) {
     return this.#store.list(actorId, owner);
   }

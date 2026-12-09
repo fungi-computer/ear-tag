@@ -270,6 +270,7 @@ fencing.
 ```ts
 type AuthorityEpoch = Readonly<{
   begin: (decisionId) => Promise<void>;
+  assertOpen?: (decisionId) => void;
   finish: (decisionId) => Promise<void>;
   abort: (decisionId) => Promise<void>;
 }>;
@@ -448,6 +449,7 @@ type KeyStore<Capability> = Readonly<{
     actorId,
     owner?,
   ) => Promise<KeyOutcome<readonly KeyRecord<Capability>[]>>;
+  decisionCommitted: (decisionId) => boolean;
   updateGrants: (
     actorId,
     input,

@@ -1,5 +1,14 @@
 # @fungi.computer/ear-tag
 
+## 0.3.2
+
+### Patch Changes
+
+- Changes since 0.3.1:
+
+  - fix(hub): refuse a late commit under an aborted Team fence
+  - fix(hub): settle every fenced Team change from its own receipt
+
 ## 0.3.1
 
 ### Patch Changes

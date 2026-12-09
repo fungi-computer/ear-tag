@@ -171,6 +171,13 @@ export type AuthorityFence = Readonly<{
 export type AuthorityEpoch = Readonly<{
   /** Refuse new admissions before the local authority mutation commits. */
   begin: (decisionId: string) => Promise<void>;
+  /**
+   * Called inside the host's commit, before the write: throw to refuse it
+   * because the host has already abandoned this decision. A host that can
+   * settle a decision without the edit's help uses this so a late commit
+   * never lands under an aborted fence.
+   */
+  assertOpen?: (decisionId: string) => void;
   /** Complete a committed decision, including recovery of an exact replay. */
   finish: (decisionId: string) => Promise<void>;
   /** Release a decision that has no committed local receipt. */
@@ -321,6 +328,12 @@ export type KeyStore<Capability extends string> = Readonly<{
     actorId: string,
     owner?: string,
   ) => Promise<KeyOutcome<readonly KeyRecord<Capability>[]>>;
+  /**
+   * Whether the fenced edit with this epoch decision id committed its receipt.
+   * A host settles a decision it never finished from this: committed finishes
+   * it, absent aborts it.
+   */
+  decisionCommitted: (decisionId: string) => boolean;
   /** Compare-and-swap a key's grants. */
   updateGrants: (
     actorId: string,
@@ -880,6 +893,7 @@ export function createKeyStore<Capability extends string>(
     let value: KeyRecord<Capability>;
     try {
       value = await options.commit(() => {
+        options.epoch?.assertOpen?.(decisionId);
         if (kind === "grants") requireOpen();
         return (
           replayMutation(requestId, actorId, kind, input) ?? write(preflight())
@@ -1204,6 +1218,17 @@ export function createKeyStore<Capability extends string>(
     current: (principal) => syncBoundary(() => currentImpl(principal)),
     live: (ref) => boundary(() => liveImpl(ref)),
     ownerOf: (keyId) => readById(z.string().min(1).parse(keyId))?.owner ?? null,
+    decisionCommitted: (decisionId) => {
+      const own = `${prefix}:`;
+      if (!decisionId.startsWith(own)) return false;
+      const [kind, ...request] = decisionId.slice(own.length).split(":");
+      const requestId = request.join(":");
+      return (
+        (kind === "grants" || kind === "revoke") &&
+        requestId !== "" &&
+        readMutationReceipt(requestId)?.kind === kind
+      );
+    },
     list: (actorId, owner) => boundary(() => listImpl(actorId, owner)),
     updateGrants: (actorId, input, parent) =>
       boundary(() => updateGrantsImpl(actorId, input, parent)),
