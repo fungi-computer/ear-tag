@@ -20,10 +20,17 @@
     "package/package.json"
   ],
   "localDependencies": ["../cairn"],
+  "consumerDevDependencies": {
+    "@types/node": "24.13.3"
+  },
   "runtimeFixture": "test/stranger/runtime.mjs",
   "typechecks": [
     {
-      "fixture": "test/stranger/consumer.mts"
+      "fixture": "test/stranger/consumer.mts",
+      "environment": {
+        "types": ["node"],
+        "lib": ["ES2024"]
+      }
     }
   ],
   "docs": {

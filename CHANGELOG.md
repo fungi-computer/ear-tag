@@ -1,5 +1,13 @@
 # @fungi.computer/ear-tag
 
+## 0.3.3
+
+### Patch Changes
+
+- Changes since 0.3.2:
+
+  - fix(ear-tag): give the stranger typecheck the Node types node:sqlite needs
+
 ## 0.3.2
 
 ### Patch Changes
