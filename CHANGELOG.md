@@ -1,5 +1,16 @@
 # @fungi.computer/ear-tag
 
+## 0.3.4
+
+### Patch Changes
+
+- Changes since 0.3.3:
+
+  - fix(tooling): pack each package once for every stranger proof
+
+- Updated dependencies
+  - @fungi.computer/cairn@0.1.2
+
 ## 0.3.3
 
 ### Patch Changes
