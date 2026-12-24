@@ -1,6 +1,10 @@
+import { hangLimits } from "../../tooling/repository/scripts/test-limits.mjs";
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   root: import.meta.dirname,
-  test: { include: ["test/*.test.ts"] },
+  test: {
+    ...hangLimits,
+    include: ["test/*.test.ts"],
+  },
 });
