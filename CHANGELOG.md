@@ -1,5 +1,13 @@
 # @fungi.computer/ear-tag
 
+## 0.3.5
+
+### Patch Changes
+
+- Changes since 0.3.4:
+
+  - fix(keys): let only its owner or a Team admin end a Team key
+
 ## 0.3.4
 
 ### Patch Changes

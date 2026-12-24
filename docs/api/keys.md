@@ -149,6 +149,38 @@ A stored key's durable state, without its bearer secret.
 
 ---
 
+### KeyAccess
+
+```ts
+type KeyAccess = Readonly<{
+  grants: boolean;
+  revoke: boolean;
+}>;
+```
+
+What one actor may change about one key.
+
+---
+
+### ListedKey
+
+```ts
+type ListedKey<Capability> = KeyRecord<Capability> &
+  Readonly<{
+    access: KeyAccess;
+  }>;
+```
+
+One listed key, with what the actor who listed it may change.
+
+#### Type Parameters
+
+| Type Parameter                  |
+| ------------------------------- |
+| `Capability` _extends_ `string` |
+
+---
+
 ### KeyPrincipal
 
 ```ts
@@ -231,6 +263,7 @@ type IssuerAuthority<Capability> =
       grants: readonly Grant<Capability>[];
     }> &
       Readonly<{
+        revokesOthers?: boolean;
         attribution?: string;
       }>);
 ```
@@ -448,7 +481,7 @@ type KeyStore<Capability> = Readonly<{
   list: (
     actorId,
     owner?,
-  ) => Promise<KeyOutcome<readonly KeyRecord<Capability>[]>>;
+  ) => Promise<KeyOutcome<readonly ListedKey<Capability>[]>>;
   decisionCommitted: (decisionId) => boolean;
   updateGrants: (
     actorId,

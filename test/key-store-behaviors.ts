@@ -191,8 +191,10 @@ export function registerKeyStoreBehaviors(createFixture: CreateFixture): void {
       const committed = await store.list("owner-a");
       expect(committed.kind).toBe("ok");
       if (committed.kind !== "ok") throw new Error("committed key missing");
-      const metadata = committed.value[0];
-      if (metadata === undefined) throw new Error("committed key missing");
+      const [listed] = committed.value;
+      if (listed === undefined) throw new Error("committed key missing");
+      const { access, ...metadata } = listed;
+      expect(access).toEqual({ grants: true, revoke: true });
       expect(metadata.grantVersion).toBe(2);
       expect(await fences()).toHaveLength(1);
 
@@ -985,7 +987,7 @@ export function registerKeyStoreBehaviors(createFixture: CreateFixture): void {
     ]);
     const { store, close } = await create({ bounded });
     try {
-      const issued = await store.issue("owner-a", {
+      const issued = await store.issue("sub-issuer", {
         name: "edited by a bounded issuer",
         grants: [readGrant],
       });
@@ -1020,6 +1022,72 @@ export function registerKeyStoreBehaviors(createFixture: CreateFixture): void {
         grants: [readGrant],
       });
       expect(result).toEqual({ kind: "error", error: { code: "denied" } });
+    } finally {
+      await close();
+    }
+  });
+
+  it("lets only a key's owner change its grants, and only an administrator revoke someone else's key", async () => {
+    const { store, close } = await create({
+      administrators: new Set(["admin"]),
+    });
+    try {
+      const issued = await store.issue("owner-a", {
+        name: "production",
+        grants: [readGrant],
+      });
+      if (issued.kind !== "ok") throw new Error("issue failed");
+      const { keyId, grantVersion } = issued.value.record;
+      const denied = { kind: "error", error: { code: "denied" } };
+      const widened: readonly Grant<TestCapability>[] = [
+        { capability: "files.manage", targets: { kind: "all" } },
+      ];
+      for (const actor of ["colleague", "admin"])
+        expect(
+          await store.updateGrants(actor, {
+            requestId: `widen-${actor}`,
+            keyId,
+            expectedGrantVersion: grantVersion,
+            grants: widened,
+          }),
+        ).toEqual(denied);
+      expect(
+        await store.revoke("colleague", { requestId: "revoke-1", keyId }),
+      ).toEqual(denied);
+      expect(await store.verify(issued.value.key)).toMatchObject({
+        kind: "ok",
+        value: { scope: { grants: [readGrant] }, grantVersion },
+      });
+
+      // An administrator's own key carries no more than its grants say.
+      const manager = await store.issue("admin", {
+        name: "automation",
+        grants: [{ capability: "files.manage", targets: { kind: "all" } }],
+      });
+      if (manager.kind !== "ok") throw new Error("issue failed");
+      const parent = await store.verify(manager.value.key);
+      if (parent.kind !== "ok") throw new Error("verify failed");
+      expect(
+        await store.revoke(
+          "admin",
+          { requestId: "revoke-2", keyId },
+          parent.value,
+        ),
+      ).toEqual(denied);
+
+      const access = async (actor: string) => {
+        const listed = await store.list(actor, "owner-a");
+        return listed.kind === "ok" ? listed.value[0]?.access : listed;
+      };
+      expect(await access("owner-a")).toEqual({ grants: true, revoke: true });
+      expect(await access("admin")).toEqual({ grants: false, revoke: true });
+      expect(await access("colleague")).toEqual({
+        grants: false,
+        revoke: false,
+      });
+      expect(
+        await store.revoke("admin", { requestId: "revoke-3", keyId }),
+      ).toMatchObject({ kind: "ok" });
     } finally {
       await close();
     }

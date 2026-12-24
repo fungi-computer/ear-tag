@@ -3,8 +3,10 @@ import { z } from "zod";
 import type { GrantVocabulary } from "./grants.js";
 import type {
   IssueKeyInput,
+  KeyAccess,
   KeyRefusal,
   KeyRecord,
+  ListedKey,
   RevokeInput,
   UpdateGrantsInput,
 } from "./keys.js";
@@ -44,6 +46,8 @@ export type KeySummary<Capability extends string> = Readonly<
   Omit<KeyRecord<Capability>, "owner" | "scope"> & {
     /** Canonical grants, empty when stored authority cannot be decoded. */
     grants: NonNullable<KeyRecord<Capability>["scope"]>["grants"];
+    /** What the reader may change; present in a list, absent in a receipt. */
+    access?: KeyAccess | undefined;
   }
 >;
 
@@ -58,7 +62,9 @@ export type KeyWire<Capability extends string> = Readonly<{
   /** Decode secret-free metadata at a host transport's consumer boundary. */
   summary: z.ZodType<KeySummary<Capability>>;
   /** Project a stored record into owner-facing metadata. */
-  toSummary: (record: KeyRecord<Capability>) => KeySummary<Capability>;
+  toSummary: (
+    record: KeyRecord<Capability> | ListedKey<Capability>,
+  ) => KeySummary<Capability>;
 }>;
 
 /** One wire grammar for both Hub and standalone Oyster key transports. */
@@ -94,6 +100,9 @@ export function keyWire<Capability extends string>(
       lastUsedAt: z.number().int().nonnegative().nullable(),
       createdAt: z.number().int().nonnegative(),
       updatedAt: z.number().int().nonnegative(),
+      access: z
+        .strictObject({ grants: z.boolean(), revoke: z.boolean() })
+        .optional(),
     }),
     toSummary: (record) => ({
       keyId: record.keyId,
@@ -106,6 +115,7 @@ export function keyWire<Capability extends string>(
       lastUsedAt: record.lastUsedAt,
       createdAt: record.createdAt,
       updatedAt: record.updatedAt,
+      ...("access" in record && { access: record.access }),
     }),
   };
 }

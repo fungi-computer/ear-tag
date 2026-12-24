@@ -1,6 +1,6 @@
 {
   "name": "@fungi.computer/ear-tag",
-  "version": "0.3.4",
+  "version": "0.3.5",
   "author": "Levi <levi@technomancy.dev>",
   "description": "Worker-safe bearer-key generation and hashing primitives",
   "type": "module",

@@ -141,13 +141,14 @@ but refused on its merits), `conflict`, `expired`, `rate_limited` or
 store instance is one tenant; namespacing between tenants is the host's own
 table or storage boundary.
 
-`authorizeIssuer`'s `"bounded"` only narrows which grants an actor may assign
-through `issue` or `updateGrants`. It does not narrow which keys that actor may
-`list`, `revoke` or edit: any actor it resolves to a non-null authority for may
-manage every key in the tenant, including keys another actor issued. This
-matches Hub's own `authorizeManage`. `implies` is one level deep, not
-transitive; both `grantsAllow` and `grantsList` honor it without widening a
-selected grant's targets.
+`authorizeIssuer`'s `"bounded"` narrows which grants an actor may assign through
+`issue` or `updateGrants`. Any admitted actor may `list` every key in the
+tenant, and each listed key carries `access`: what that actor may change. Only a
+key's own owner may change its grants, because the key goes on acting as that
+owner. Its owner may revoke it; so may an actor resolved with
+`revokesOthers: true`, in person but not through a key. `implies` is one level
+deep, not transitive; both `grantsAllow` and `grantsList` honor it without
+widening a selected grant's targets.
 
 Hosts may enable delegated issuance with `delegation: { manage }`. Passing a
 parent principal to `issue` or `updateGrants` requires that key to be live,

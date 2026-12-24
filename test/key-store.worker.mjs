@@ -14,7 +14,7 @@ import { createEpochFixture } from "./key-epoch.fixture.js";
  * `KeyStore` is expected: Workers RPC calls these the same way.
  */
 export class KeyStoreDO extends DurableObject {
-  #policy = { deny: new Set(), bounded: new Map() };
+  #policy = { deny: new Set(), administrators: new Set(), bounded: new Map() };
   // Starts at the same fixed instant the local node:sqlite fixture uses, so
   // hardcoded expiry offsets in the shared behavior suite mean the same
   // thing on both backends; it never falls back to the real wall clock.
@@ -37,10 +37,15 @@ export class KeyStoreDO extends DurableObject {
       prefix: "test",
       authorizeIssuer: (actorId) => {
         if (this.#policy.deny.has(actorId)) return Promise.resolve(null);
+        const revokesOthers = this.#policy.administrators.has(actorId);
         const bounded = this.#policy.bounded.get(actorId);
         if (bounded !== undefined)
-          return Promise.resolve({ kind: "bounded", grants: bounded });
-        return Promise.resolve({ kind: "unrestricted" });
+          return Promise.resolve({
+            kind: "bounded",
+            grants: bounded,
+            revokesOthers,
+          });
+        return Promise.resolve({ kind: "unrestricted", revokesOthers });
       },
       onAuthorityChange: (fence) => {
         this.#fences.push(fence);
@@ -57,6 +62,7 @@ export class KeyStoreDO extends DurableObject {
   setPolicy(policy) {
     this.#policy = {
       deny: policy.deny ?? new Set(),
+      administrators: policy.administrators ?? new Set(),
       bounded: policy.bounded ?? new Map(),
     };
   }
@@ -109,8 +115,8 @@ export class KeyStoreDO extends DurableObject {
     return this.#store.updateGrants(actorId, input, parent);
   }
 
-  revoke(actorId, input) {
-    return this.#store.revoke(actorId, input);
+  revoke(actorId, input, parent) {
+    return this.#store.revoke(actorId, input, parent);
   }
 
   suspendOwner(owner, requestId) {

@@ -11,7 +11,11 @@ import { registerKeyStoreBehaviors } from "./key-store-behaviors.js";
  */
 async function createDurableObjectFixture(policy = {}) {
   const stub = env.EAR_TAG_KEYS.getByName(globalThis.crypto.randomUUID());
-  await stub.setPolicy({ deny: policy.deny, bounded: policy.bounded });
+  await stub.setPolicy({
+    deny: policy.deny,
+    administrators: policy.administrators,
+    bounded: policy.bounded,
+  });
   return {
     store: stub,
     fences: () => stub.fences(),

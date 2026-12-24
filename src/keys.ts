@@ -73,6 +73,21 @@ export type KeyRecord<Capability extends string> = Readonly<{
   updatedAt: number;
 }>;
 
+/** What one actor may change about one key. */
+export type KeyAccess = Readonly<{
+  /** Whether the actor may change the key's grants: only its own owner. */
+  grants: boolean;
+  /** Whether the actor may revoke the key: its owner, or an administrator. */
+  revoke: boolean;
+}>;
+
+/** One listed key, with what the actor who listed it may change. */
+export type ListedKey<Capability extends string> = KeyRecord<Capability> &
+  Readonly<{
+    /** What the actor who asked for the list may change about this key. */
+    access: KeyAccess;
+  }>;
+
 /** A verified bearer credential: a live key's identity and current authority. */
 export type KeyPrincipal<Capability extends string> = Readonly<{
   /** Opaque, canonical key identifier. */
@@ -144,6 +159,12 @@ export type IssuerAuthority<Capability extends string> = (
 ) &
   Readonly<{
     /**
+     * Whether the actor, acting in person, may revoke a key someone else
+     * owns. Absent means no. It never lets anyone change another owner's
+     * grants, and a key acting for the actor does not inherit it.
+     */
+    revokesOthers?: boolean;
+    /**
      * The host's own record of what this admission was decided on, such as
      * the actor's role. The store never reads it; it hands it back unchanged
      * in the commit notification of the same request.
@@ -202,11 +223,11 @@ export type CreateKeyStoreOptions<Capability extends string> = Readonly<{
    * re-reading the human issuer's live authority. The store rechecks a
    * delegating key itself when `delegation` is enabled.
    *
-   * `"bounded"` only narrows which grants the actor may assign (`issue`,
-   * `updateGrants`): it does not narrow which keys they may `list`, `revoke`
-   * or edit. Any actor this resolves to a non-null authority for may manage
-   * every key in the tenant, including keys another actor issued. This
-   * matches Hub's own `authorizeManage`.
+   * `"bounded"` narrows which grants the actor may assign (`issue`,
+   * `updateGrants`). Any admitted actor may `list` every key in the tenant.
+   * Only a key's own owner may change its grants, because the key goes on
+   * acting as that owner. Its owner may revoke it, and so may an actor
+   * resolved with `revokesOthers`.
    */
   authorizeIssuer: (
     actorId: string,
@@ -327,20 +348,20 @@ export type KeyStore<Capability extends string> = Readonly<{
   list: (
     actorId: string,
     owner?: string,
-  ) => Promise<KeyOutcome<readonly KeyRecord<Capability>[]>>;
+  ) => Promise<KeyOutcome<readonly ListedKey<Capability>[]>>;
   /**
    * Whether the fenced edit with this epoch decision id committed its receipt.
    * A host settles a decision it never finished from this: committed finishes
    * it, absent aborts it.
    */
   decisionCommitted: (decisionId: string) => boolean;
-  /** Compare-and-swap a key's grants. */
+  /** Compare-and-swap the grants of a key `actorId` owns. */
   updateGrants: (
     actorId: string,
     input: UpdateGrantsInput<Capability>,
     parent?: KeyPrincipal<Capability>,
   ) => Promise<KeyOutcome<KeyRecord<Capability>>>;
-  /** Tombstone a key; idempotent on repeat. */
+  /** Tombstone a key `actorId` owns or administers; idempotent on repeat. */
   revoke: (
     actorId: string,
     input: RevokeInput,
@@ -618,6 +639,20 @@ export function createKeyStore<Capability extends string>(
     )
       throw new Refusal("denied");
     return authority;
+  };
+
+  /** The one rule for who may change a key; edits enforce it, lists report it. */
+  const keyAccess = (
+    actorId: string,
+    authority: IssuerAuthority<Capability>,
+    owner: string,
+    parent?: KeyPrincipal<Capability>,
+  ): KeyAccess => {
+    const own = owner === actorId;
+    return {
+      grants: own,
+      revoke: own || (parent === undefined && authority.revokesOthers === true),
+    };
   };
 
   type RateWindow = Readonly<{
@@ -933,6 +968,8 @@ export function createKeyStore<Capability extends string>(
       if (parent !== undefined) assertParent(actorId, grants, parent);
       const current = readById(input.keyId);
       if (current === null) throw new Refusal("denied");
+      if (!keyAccess(actorId, authority, current.owner, parent).grants)
+        throw new Refusal("denied");
       if (current.revokedAt !== null) throw new Refusal("denied");
       if (current.grantVersion !== input.expectedGrantVersion)
         throw new Refusal("conflict");
@@ -991,6 +1028,8 @@ export function createKeyStore<Capability extends string>(
     const preflight = (): KeyRecord<Capability> => {
       const current = readById(input.keyId);
       if (current === null) throw new Refusal("denied");
+      if (!keyAccess(actorId, authority, current.owner, parent).revoke)
+        throw new Refusal("denied");
       return current;
     };
     return commitFencedMutation(
@@ -1036,7 +1075,7 @@ export function createKeyStore<Capability extends string>(
   const listImpl = async (
     actorId: string,
     owner?: string,
-  ): Promise<readonly KeyRecord<Capability>[]> => {
+  ): Promise<readonly ListedKey<Capability>[]> => {
     const authority = await options.authorizeIssuer(actorId);
     if (authority === null || authority === "removed")
       throw new Refusal("denied");
@@ -1054,7 +1093,10 @@ export function createKeyStore<Capability extends string>(
               owner,
             )
             .toArray();
-    return rows.map(decode);
+    return rows.map(decode).map((record) => ({
+      ...record,
+      access: keyAccess(actorId, authority, record.owner),
+    }));
   };
 
   const admitUseImpl = async (

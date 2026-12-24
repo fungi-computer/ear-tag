@@ -83,6 +83,7 @@ export type TestFixture = Readonly<{
 export type FixturePolicy = Readonly<{
   bounded?: ReadonlyMap<string, readonly Grant<TestCapability>[]>;
   deny?: ReadonlySet<string>;
+  administrators?: ReadonlySet<string>;
 }>;
 
 /** Builds one fresh, isolated key-store test double. */
@@ -93,10 +94,15 @@ function authorizeIssuerFor(
 ): (actorId: string) => Promise<IssuerAuthority<TestCapability> | null> {
   return (actorId) => {
     if (policy.deny?.has(actorId)) return Promise.resolve(null);
+    const revokesOthers = policy.administrators?.has(actorId) === true;
     const bounded = policy.bounded?.get(actorId);
     if (bounded !== undefined)
-      return Promise.resolve({ kind: "bounded", grants: bounded });
-    return Promise.resolve({ kind: "unrestricted" });
+      return Promise.resolve({
+        kind: "bounded",
+        grants: bounded,
+        revokesOthers,
+      });
+    return Promise.resolve({ kind: "unrestricted", revokesOthers });
   };
 }
 
