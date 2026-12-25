@@ -80,11 +80,12 @@ scope, storage and policy; Ear Tag owns the mechanics.
 npm install @fungi.computer/ear-tag
 ```
 
-The package ships ESM only and depends on [Cairn](../cairn/README.md) for
-identifiers and random strings, and on `zod` for its schemas. Hashing uses the
-global Web Crypto API (`crypto.subtle.digest`), available in Node 19+ and in
-Workers runtimes. It has four entrypoints: `@fungi.computer/ear-tag` (the crypto
-primitives), `@fungi.computer/ear-tag/grants` (the grant vocabulary),
+The package ships ESM only and depends on
+[Cairn](https://github.com/fungi-computer/cairn) for identifiers and random
+strings, and on `zod` for its schemas. Hashing uses the global Web Crypto API
+(`crypto.subtle.digest`), available in Node 19+ and in Workers runtimes. It has
+four entrypoints: `@fungi.computer/ear-tag` (the crypto primitives),
+`@fungi.computer/ear-tag/grants` (the grant vocabulary),
 `@fungi.computer/ear-tag/keys` (the key store, free of any Node-specific type)
 and `@fungi.computer/ear-tag/keys/node` (the `node:sqlite` adapter, so a Worker
 consumer of `./keys` never needs `@types/node` to typecheck).

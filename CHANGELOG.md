@@ -1,5 +1,16 @@
 # @fungi.computer/ear-tag
 
+## 0.3.6
+
+### Patch Changes
+
+- Changes since 0.3.5:
+
+  - fix(ear-tag): fix the Cairn link in the README
+
+- Updated dependencies
+  - @fungi.computer/cairn@0.1.3
+
 ## 0.3.5
 
 ### Patch Changes
